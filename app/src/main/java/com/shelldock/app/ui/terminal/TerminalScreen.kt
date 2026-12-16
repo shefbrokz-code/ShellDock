@@ -772,7 +772,7 @@ private fun InputBar(
             ev.key == Key.MoveEnd -> { onSeq("\u001b[F"); true }
             ev.key == Key.PageUp -> { onSeq("\u001b[5~"); true }
             ev.key == Key.PageDown -> { onSeq("\u001b[6~"); true }
-            ev.key == Key.ForwardDel -> { onSeq("\u001b[3~"); true }
+            ev.key == Key.Delete -> { onSeq("\u001b[3~"); true }
             ev.isCtrlPressed -> {
                 val ch = ev.utf16CodePoint.toChar()
                 val code = ctrlCode(ch)

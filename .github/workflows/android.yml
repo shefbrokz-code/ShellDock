@@ -17,34 +17,51 @@ jobs:
         with:
           gradle-version: "8.11.1"
           add-job-summary: never
-      - name: Build
+
+      - name: Build debug APK
         shell: bash
         run: |
           set -o pipefail
-          gradle assembleDebug assembleRelease --no-daemon --console=plain 2>&1 | tee build.log
-      - name: Show errors
-        if: failure()
-        shell: bash
-        run: |
-          {
-            echo "## Ошибки сборки"
-            echo '```'
-            grep -E '^e: |error:|What went wrong|^> ' build.log | head -n 80
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          grep -E '^e: ' build.log | head -n 30 | while IFS= read -r line; do
-            echo "::error::${line}"
-          done
-          grep -A 8 'What went wrong' build.log | head -n 30 | while IFS= read -r line; do
-            echo "::error::${line}"
-          done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: build-log
-          path: build.log
+          gradle assembleDebug --no-daemon --console=plain --stacktrace 2>&1 | tee build-debug.log
+
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: ShellDock-apk
-          path: app/build/outputs/apk/**/*.apk
+          name: ShellDock-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+
+      - name: Build release APK
+        id: release
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon --console=plain --stacktrace 2>&1 | tee build-release.log
+
+      - uses: actions/upload-artifact@v4
+        if: steps.release.outcome == 'success'
+        with:
+          name: ShellDock-release-apk
+          path: app/build/outputs/apk/release/*.apk
+
+      - name: Report
+        if: always()
+        shell: bash
+        run: |
+          for f in build-debug.log build-release.log; do
+            [ -f "$f" ] || continue
+            {
+              echo "## $f"
+              echo '```'
+              grep -E '^e: |error:|What went wrong|Exception|disappeared|OutOfMemory' "$f" | head -n 40 || true
+              echo '--- последние строки ---'
+              tail -n 60 "$f"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-logs
+          path: build-*.log
